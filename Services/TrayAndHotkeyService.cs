@@ -128,10 +128,12 @@ public sealed class TrayAndHotkeyService : IDisposable
     {
         try
         {
-            var icoPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "PebbleNotes.ico");
-            if (System.IO.File.Exists(icoPath))
+            var streamInfo = System.Windows.Application.GetResourceStream(
+                new Uri("pack://application:,,,/Assets/PebbleNotes.ico", UriKind.Absolute));
+            if (streamInfo?.Stream != null)
             {
-                return new Icon(icoPath, new Size(32, 32));
+                using var s = streamInfo.Stream;
+                return new Icon(s, new Size(32, 32));
             }
 
             if (!string.IsNullOrEmpty(Environment.ProcessPath))

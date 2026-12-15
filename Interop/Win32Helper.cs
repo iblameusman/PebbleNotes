@@ -192,6 +192,7 @@ public static class Win32Helper
     }
 
     private const string StartupRegPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    private const string StartupApprovedPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
     private const string StartupValueName = "PebbleNotes";
 
     public static bool IsStartupEnabled()
@@ -199,7 +200,18 @@ public static class Win32Helper
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(StartupRegPath, false);
-            return key?.GetValue(StartupValueName) is string val && !string.IsNullOrWhiteSpace(val);
+            if (key?.GetValue(StartupValueName) is not string val || string.IsNullOrWhiteSpace(val))
+            {
+                return false;
+            }
+
+            using var approvedKey = Registry.CurrentUser.OpenSubKey(StartupApprovedPath, false);
+            if (approvedKey?.GetValue(StartupValueName) is byte[] bytes && bytes.Length > 0 && bytes[0] == 0x03)
+            {
+                return false;
+            }
+
+            return true;
         }
         catch
         {
@@ -221,6 +233,13 @@ public static class Win32Helper
                 {
                     key.SetValue(StartupValueName, $"\"{exePath}\"");
                 }
+
+                // Ensure Windows Task Manager StartupApproved flag is explicitly enabled
+                using var approvedKey = Registry.CurrentUser.CreateSubKey(StartupApprovedPath);
+                approvedKey?.SetValue(
+                    StartupValueName,
+                    new byte[] { 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
+                    RegistryValueKind.Binary);
             }
             else
             {

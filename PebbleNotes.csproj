@@ -26,9 +26,6 @@
 
   <ItemGroup>
     <Resource Include="Assets\PebbleNotes.ico" />
-    <Content Include="Assets\PebbleNotes.ico">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
 </Project>

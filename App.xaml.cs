@@ -53,13 +53,17 @@ public partial class App : System.Windows.Application
         {
             _workspace = NoteStore.LoadWorkspace();
 
-            // Auto-configure Windows Startup on first run so notes launch automatically on boot
+            // Auto-configure Windows Startup on first run (and keep executable path updated if enabled)
             if (!_workspace.StartupConfigured)
             {
                 Win32Helper.SetStartupEnabled(true);
                 _workspace.StartupConfigured = true;
                 NoteStore.SaveWorkspace(_workspace);
                 AppLogger.Info("Auto-configured Windows Startup registry entry.");
+            }
+            else if (Win32Helper.IsStartupEnabled())
+            {
+                Win32Helper.SetStartupEnabled(true);
             }
 
             _trayService = new TrayAndHotkeyService(_workspace.AutoArrangeOnStartup);
@@ -94,6 +98,9 @@ public partial class App : System.Windows.Application
             // Re-arrange automatically if monitor layout or resolution changes
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
+            // Post-boot shell-ready safeguard: re-attach desktop-locked notes once Explorer/Progman settles
+            SchedulePostBootDesktopReattach();
+
             // Surface non-desktop-locked notes on launch; desktop-locked notes stay attached to Progman
             foreach (var win in _windows)
             {
@@ -126,6 +133,29 @@ public partial class App : System.Windows.Application
         {
             AppLogger.Info("Display settings changed — auto-arranging desktop notes.");
             ArrangeNotesInGrid(lockToDesktop: false);
+        });
+    }
+
+    private void SchedulePostBootDesktopReattach()
+    {
+        _ = Task.Run(async () =>
+        {
+            foreach (int delayMs in new[] { 3000, 6000 })
+            {
+                await Task.Delay(delayMs);
+                if (_ipcCts?.IsCancellationRequested == true) return;
+
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    foreach (var win in _windows)
+                    {
+                        if (win.NoteData.PinMode == PinMode.Desktop)
+                        {
+                            win.ApplyWindowBehavior();
+                        }
+                    }
+                });
+            }
         });
     }
 
